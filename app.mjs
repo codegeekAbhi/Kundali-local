@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {calculate, numerology, utcDate} from './engine.mjs';
-import {answerChartQuestion, numerologyReading, vedicReading} from './interpretations.mjs';
+import {answerChartQuestion, numerologyReading, vedicReading} from './interpretations.mjs?v=relationship-qa';
 import {identifyLines} from './palm-photo.mjs';
 const results = document.querySelector('#result');
 const picker = document.querySelector('#tool');
@@ -203,7 +203,7 @@ function loadEngine() {
   return engine;
 }
 
-function chatbot(chart, reading) {
+function chatbot(chart, reading, focus) {
   const panel = element('section','');
   panel.className = 'reading';
   const form = document.createElement('form');
@@ -223,7 +223,8 @@ function chatbot(chart, reading) {
   if (/^https:\/\/[a-z0-9.-]+\.workers\.dev\/ask$/.test(endpoint)) {
     mode.add(new Option('Groq AI · sends question and derived chart','groq'));
   }
-  let previousQuestion = '', topics = [];
+  let previousQuestion = '';
+  let topics = focus === 'relationships' ? ['Marriage and relationships'] : focus === 'career' ? ['Career'] : [];
   const context = JSON.stringify({
     positions:chart.positions.map(({name,sign,house,d9,d9House})=>({name,sign,house,d9,d9House})),
     transits:chart.transits, periods:chart.periods.map(p=>({name:p.name,end:utcDate(p.end)})),
@@ -321,7 +322,7 @@ async function run(form, data) {
   }
   const nodes = [
     forecast,
-    chatbot(chart,reading),
+    chatbot(chart,reading,data.focus),
     paragraph([selected.label, selected.timeZone || ('UTC' + selected.offset)].filter(Boolean).join(' · ')),
     paragraph('Lahiri sidereal zodiac · whole-sign houses · mean lunar nodes'),
     paragraph('Moon nakshatra: ' + chart.star + ', pada ' + chart.pada),

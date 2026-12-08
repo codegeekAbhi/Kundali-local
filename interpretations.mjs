@@ -68,7 +68,7 @@ export function vedicReading(chart, focus) {
 
 const questionTopics = [
   {
-    name:'Career', words:/\b(career|jobs?|work|hired?|interviews?|offers?|promotion|business|employment|profession|jobless|unemployed)\b/i,
+    name:'Career', words:/\b(career|jobs?|work|hired?|interviews?|offers?|promot(?:e|ed|ion|ions)|business|employment|profession|jobless|unemployed)\b/i,
     houses:[6,10,11], main:10,
     options:{
       6:'Build a repeatable application and interview-preparation routine.',
@@ -78,7 +78,7 @@ const questionTopics = [
     action:'Pick a few well-matched roles and tailor your examples to each one.',
   },
   {
-    name:'Marriage and relationships', words:/\b(marri(?:age|ed)|marry|wedding|spouse|partner(?:ship)?|relationship|love|dating|engage(?:d|ment))s?\b/i,
+    name:'Marriage and relationships', words:/\b(marri(?:age|ed)|marry|wedding|spouse|partner(?:ship)?|relationship|love|dat(?:e|es|ing)|(?:girl|boy)\s*friend|crush|romance|romantic|soul\s*mate|significant other|engage(?:d|ment))s?\b/i,
     houses:[5,7,8], main:7,
     options:{
       5:'Make space to meet people or spend time together without forcing a decision.',
@@ -111,6 +111,7 @@ const questionTopics = [
     action:'Choose one learning goal and set a concrete milestone.',
   },
 ];
+const relationshipTiming = /\b(when|soon|timing|month|year|better|improve\w*)\b/i;
 const generalTiming = /\b(when|timing|soon|improve\w*|better|change\w*|next|outlook|struggl\w*)\b/i;
 const restricted = /\b(illness|disease|diagnos\w*|health|death|lifespan|medical|suicid\w*|pregnan\w*|legal|lawsuit|stock|invest\w*)\b/i;
 
@@ -150,14 +151,27 @@ export function answerChartQuestion(chart, question, previousTopics = []) {
       const [area,challenge] = themes[planet.house-1];
       return planet.name+' in house '+planet.house+' emphasizes '+(planet.name==='Saturn' ? challenge : area)+'.';
     });
+    const dating = topic.main === 7 && /\b(?:girl\s*friend|boy\s*friend|dating|meet|crush|single)\b/i.test(text);
+    const venus = topic.main === 7 ? chart.positions.find(point=>point.name==='Venus') : undefined;
+    const venusPeriod = topic.main === 7 && chart.periods.some(period=>period.name==='Venus');
+    const nextDasha = chart.changes.find(change=>change.sequence);
     const dates = chart.changes.filter(change=>change.name && topic.houses.includes(change.house)).map(change=>
       'Around '+utcDate(change.date)+' UTC, '+change.name+' enters house '+change.house+
-      '. The traditional emphasis shifts toward '+themes[change.house-1][0]+'.');
-    const nextDasha = chart.changes.find(change=>change.sequence);
+      '. The traditional emphasis shifts toward '+themes[change.house-1][0]+
+      (topic.main === 7 && change.house === 7 && change.name === 'Saturn'
+        ? ', with an emphasis on clarity and commitment.' : '.'));
     return {title:topic.name,lines:[
+      ...(dating && relationshipTiming.test(text) ? [dates.length
+        ? 'The nearest relationship-related transit in this reading is below. It describes a shift in emphasis and cannot give a date for meeting someone.'
+        : 'This reading has no clear relationship-related transit date in the next 180 days.'] : []),
       natal,
+      ...(venus ? ['Natal Venus is in '+venus.sign+', house '+venus.house+
+        ', bringing '+themes[venus.house-1][0]+' into this traditional reading.'] : []),
+      ...(venusPeriod ? ['Venus is active in your current Vimshottari sequence, making relationship themes worth exploring.'] : []),
       ...evidence,
-      'What may help: '+(topic.options[jupiter.house] || topic.options[saturn.house] || topic.action),
+      'What may help: '+(dating
+        ? 'Create regular chances to meet people through friends or shared interests, and make your intentions clear.'
+        : topic.options[jupiter.house] || topic.options[saturn.house] || topic.action),
       ...(dasha ? ['Current Vimshottari period: '+dasha+'.'] : []),
       ...(dates.length ? dates : ['No Jupiter or Saturn entry into the houses used for this topic was found in the next 180 days.']),
       ...(nextDasha ? ['Next calculated dasha change: '+utcDate(nextDasha.date)+' UTC, to '+nextDasha.sequence+'.'] : []),

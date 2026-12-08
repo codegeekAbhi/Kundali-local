@@ -42,7 +42,7 @@ Generate a Vedic reading and ask a follow-up about career, marriage, money, fami
 
 GitHub Pages serves static files. The GitHub Actions secret `GROQ_API_KEY` is available to workflows and must never be added to a public page or JavaScript file. The optional Cloudflare Worker keeps the key server-side.
 
-1. Add a Cloudflare Workers deployment token as the GitHub Actions secret `CLOUDFLARE_API_TOKEN`, and add the Cloudflare account ID as the Actions variable `CLOUDFLARE_ACCOUNT_ID`. Enable your account's `workers.dev` subdomain if needed.
+1. In Cloudflare, create an API token using the **Edit Cloudflare Workers** template and scope it to the account hosting the Worker. In GitHub, open **Settings → Secrets and variables → Actions**. Under **Secrets**, add the token as `CLOUDFLARE_API_TOKEN`, and under **Variables**, add the Cloudflare account ID as `CLOUDFLARE_ACCOUNT_ID`. Enable your account's `workers.dev` subdomain if needed.
 2. In GitHub Actions, run **Deploy Astro chatbot API** from `main`. It deploys the Worker and sets its runtime Groq secret using the existing GitHub secret.
 3. In `index.html`, set the content of `astro-chat-endpoint` to the deployed URL ending in `/ask`, for example `https://kundali-astro-chat.YOUR-SUBDOMAIN.workers.dev/ask`. Commit the change to publish it through Pages.
 4. Set a Groq project spend limit for the key. The Worker restricts browser origins and applies an IP rate limit. A public endpoint still consumes your account quota.
