@@ -40,30 +40,76 @@ export function numerologyReading(numbers) {
   });
 }
 
-export function vedicReading(chart, focus) {
-  const saturn = chart.transits.find(p=>p.name==='Saturn');
+const calendarDate = new Intl.DateTimeFormat('en-US', {
+  month:'long', day:'numeric', year:'numeric', timeZone:'UTC',
+});
+const describeDate = date => calendarDate.format(date);
+
+function phases(chart, topic) {
   const jupiter = chart.transits.find(p=>p.name==='Jupiter');
-  const [pressure, challenge, response] = themes[saturn.house-1];
+  const saturn = chart.transits.find(p=>p.name==='Saturn');
+  const relevant = house => !topic || topic.houses.includes(house);
+  const [, challenge, response] = themes[saturn.house-1];
   const [support,,supportAction] = themes[jupiter.house-1];
-  let advice = 'To work with the Jupiter theme, '+supportAction+'.';
-  if (focus === 'career') {
-    advice = jupiter.house === 11
-      ? 'Ask former colleagues for introductions, then follow up on active interview leads.'
-      : 'Choose a few well-matched openings and prepare examples of what you delivered.';
-  } else if (focus === 'relationships') {
-    advice = 'Use the Jupiter theme of '+support+' as a prompt for a direct conversation about what each person needs.';
-  }
-  const timing = chart.changes.map(change => change.name
-    ? utcDate(change.date)+' UTC — '+change.name+' enters '+change.sign
-      +' (house '+change.house+'), shifting the traditional emphasis toward '+themes[change.house-1][0]+'.'
-    : utcDate(change.date)+' UTC — Vimshottari changes to '+change.sequence+'.');
-  return {
-    challenge:'Saturn in house '+saturn.house+' puts '+pressure+' in focus. You might notice '+challenge+'.',
-    response:'A practical response is to '+response+'. Jupiter in house '+jupiter.house+
-      ' highlights '+support+'. '+advice,
-    period:chart.periods.length ? 'Current Vimshottari: '+chart.periods.map(p=>p.name).join(' / ')+'.' : '',
-    timing,
-  };
+  const career = topic?.main === 10;
+  const dating = topic?.main === 7;
+  const venusPeriod = dating && chart.periods.some(period=>period.name==='Venus');
+  const action = dating && !topic.options[jupiter.house]
+    ? 'Create regular chances to meet people through friends or shared interests, and make your intentions clear.'
+    : topic?.options[jupiter.house] || topic?.options[saturn.house] || topic?.action;
+  const upcoming = chart.changes.filter(change=>change.name && relevant(change.house));
+  const upcomingSupport = upcoming.find(change=>change.name==='Jupiter');
+  const upcomingEffort = upcoming.find(change=>change.name==='Saturn');
+  const nextPeriod = chart.changes.find(change=>change.sequence);
+
+  return [
+    ['Current phase', relevant(saturn.house)
+      ? 'You may be dealing with '+challenge+'. Progress may feel slow while you work through those demands.'
+      : venusPeriod
+        ? 'Relationships are worth making room for in this phase. Meeting someone still depends on opportunities and mutual interest.'
+        : 'This reading doesn’t point to a clear source of pressure for this part of your life right now.'],
+    ['What to expect', relevant(jupiter.house)
+      ? career && jupiter.house === 11
+        ? 'The most promising route is through people who already know your work. Referrals and revived conversations may lead to interviews.'
+        : 'This phase favors '+support+'. Put your effort into situations where you can take a concrete step.'
+      : dating && relevant(saturn.house)
+        ? 'Expect progress to depend on steady effort and clear expectations. Give a new connection time to develop.'
+        : 'Expect progress to depend on the steps you take and the opportunities available. This reading shows no clear near-term boost for this topic.'],
+    ['What may help', action || 'Start with one small step. First, '+response+'. If you have room for another step, '+supportAction+'.'],
+    ['When to watch', [
+      upcomingSupport
+        ? 'Around '+describeDate(upcomingSupport.date)+', the outlook shifts toward '+
+          (career && upcomingSupport.house === 10
+            ? 'interviews, visibility, and showing what you can deliver. Use that period to follow up on leads already in motion.'
+            : themes[upcomingSupport.house-1][0]+'. Treat it as a period to revisit this area.')
+        : '',
+      upcomingEffort
+        ? 'Around '+describeDate(upcomingEffort.date)+', there may be more to work through around '+themes[upcomingEffort.house-1][0]+
+          (dating && upcomingEffort.house === 7 ? '. Take time to discuss expectations before committing.' : '. Plan for steady effort.')
+        : '',
+      !upcoming.length
+        ? 'This reading shows no clear turning point for this topic in the next six months.'
+        : '',
+      nextPeriod
+        ? 'There is also a broader timing change around '+describeDate(nextPeriod.date)+'. Use it as a point to review what has progressed.'
+        : '',
+    ].filter(Boolean).join(' ')],
+  ];
+}
+
+function chartEvidence(chart) {
+  const dasha = chart.periods.map(period=>period.name).join(' / ');
+  return [
+    ...chart.transits.filter(p=>p.name==='Jupiter'||p.name==='Saturn').map(p=>p.name+' in '+p.sign+', house '+p.house+'.'),
+    ...(dasha ? ['Current Vimshottari period: '+dasha+'.'] : []),
+    ...chart.changes.map(change=>utcDate(change.date)+' UTC — '+(change.name
+      ? change.name+' enters '+change.sign+' (house '+change.house+').' : 'Vimshottari changes to '+change.sequence+'.')),
+  ];
+}
+
+export function vedicReading(chart, focus) {
+  const topic = questionTopics.find(item=>item.main===({career:10,relationships:7})[focus]);
+  return {phases:phases(chart,topic), details:chartEvidence(chart)};
 }
 
 const questionTopics = [
@@ -111,7 +157,6 @@ const questionTopics = [
     action:'Choose one learning goal and set a concrete milestone.',
   },
 ];
-const relationshipTiming = /\b(when|soon|timing|month|year|better|improve\w*)\b/i;
 const generalTiming = /\b(when|timing|soon|improve\w*|better|change\w*|next|outlook|struggl\w*)\b/i;
 const restricted = /\b(illness|disease|diagnos\w*|health|death|lifespan|medical|suicid\w*|pregnan\w*|legal|lawsuit|stock|invest\w*)\b/i;
 
@@ -131,51 +176,14 @@ export function answerChartQuestion(chart, question, previousTopics = []) {
     ]}]};
   }
   if (!selected.length) {
-    const reading = vedicReading(chart,'overview');
-    return {topics:[],sections:[{title:'General timing',lines:[
-      reading.challenge, reading.response, ...reading.timing,
-    ].filter(Boolean)}]};
+    return {topics:[],sections:[{title:'General timing',...vedicReading(chart,'overview')}]};
   }
-  const jupiter = chart.transits.find(p=>p.name==='Jupiter');
-  const saturn = chart.transits.find(p=>p.name==='Saturn');
-  const dasha = chart.periods.map(period=>period.name).join(' / ');
-  const ascendant = chart.positions.find(point=>point.name==='Ascendant');
-  const sections = selected.map(topic=>{
-    const [theme] = themes[topic.main-1];
-    const occupants = chart.positions.filter(point=>point.name!=='Ascendant' && point.house===topic.main);
-    const natal = ascendant
-      ? ascendant.sign+' rising places this question in the context of house '+topic.main+' ('+theme+')'+
-        (occupants.length ? ', with '+occupants.map(point=>point.name).join(' and ')+' there.' : '.')
-      : 'This reading uses house '+topic.main+' ('+theme+').';
-    const evidence = [saturn,jupiter].filter(planet=>topic.houses.includes(planet.house)).map(planet=>{
-      const [area,challenge] = themes[planet.house-1];
-      return planet.name+' in house '+planet.house+' emphasizes '+(planet.name==='Saturn' ? challenge : area)+'.';
-    });
-    const dating = topic.main === 7 && /\b(?:girl\s*friend|boy\s*friend|dating|meet|crush|single)\b/i.test(text);
-    const venus = topic.main === 7 ? chart.positions.find(point=>point.name==='Venus') : undefined;
-    const venusPeriod = topic.main === 7 && chart.periods.some(period=>period.name==='Venus');
-    const nextDasha = chart.changes.find(change=>change.sequence);
-    const dates = chart.changes.filter(change=>change.name && topic.houses.includes(change.house)).map(change=>
-      'Around '+utcDate(change.date)+' UTC, '+change.name+' enters house '+change.house+
-      '. The traditional emphasis shifts toward '+themes[change.house-1][0]+
-      (topic.main === 7 && change.house === 7 && change.name === 'Saturn'
-        ? ', with an emphasis on clarity and commitment.' : '.'));
-    return {title:topic.name,lines:[
-      ...(dating && relationshipTiming.test(text) ? [dates.length
-        ? 'The nearest relationship-related transit in this reading is below. It describes a shift in emphasis and cannot give a date for meeting someone.'
-        : 'This reading has no clear relationship-related transit date in the next 180 days.'] : []),
-      natal,
-      ...(venus ? ['Natal Venus is in '+venus.sign+', house '+venus.house+
-        ', bringing '+themes[venus.house-1][0]+' into this traditional reading.'] : []),
-      ...(venusPeriod ? ['Venus is active in your current Vimshottari sequence, making relationship themes worth exploring.'] : []),
-      ...evidence,
-      'What may help: '+(dating
-        ? 'Create regular chances to meet people through friends or shared interests, and make your intentions clear.'
-        : topic.options[jupiter.house] || topic.options[saturn.house] || topic.action),
-      ...(dasha ? ['Current Vimshottari period: '+dasha+'.'] : []),
-      ...(dates.length ? dates : ['No Jupiter or Saturn entry into the houses used for this topic was found in the next 180 days.']),
-      ...(nextDasha ? ['Next calculated dasha change: '+utcDate(nextDasha.date)+' UTC, to '+nextDasha.sequence+'.'] : []),
-    ]};
-  });
-  return {topics:selected.map(topic=>topic.name),sections};
+  return {
+    topics:selected.map(topic=>topic.name),
+    sections:selected.map(topic=>({
+      title:topic.name,
+      phases:phases(chart,topic),
+      details:['This question uses houses '+topic.houses.join(', ')+'.', ...chartEvidence(chart)],
+    })),
+  };
 }

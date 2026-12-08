@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {calculate, numerology, utcDate} from './engine.mjs';
-import {answerChartQuestion, numerologyReading, vedicReading} from './interpretations.mjs?v=relationship-qa';
+import {answerChartQuestion, numerologyReading, vedicReading} from './interpretations.mjs?v=plain-reading';
 import {identifyLines} from './palm-photo.mjs';
 const results = document.querySelector('#result');
 const picker = document.querySelector('#tool');
@@ -203,6 +203,16 @@ function loadEngine() {
   return engine;
 }
 
+function readingDetails(lines, heading = 'Why this reading?') {
+  const details = document.createElement('details');
+  details.append(element('summary',heading), ...lines.map(paragraph));
+  return details;
+}
+
+function phaseNodes(phases) {
+  return phases.flatMap(([label,description])=>[element('h4',label),paragraph(description)]);
+}
+
 function chatbot(chart, reading, focus) {
   const panel = element('section','');
   panel.className = 'reading';
@@ -263,8 +273,9 @@ function chatbot(chart, reading, focus) {
           status.textContent = 'Groq is unavailable. Showing the browser reading.';
         }
       }
-      for (const {title,lines} of local.sections) {
-        exchange.append(element('h5',title), ...lines.map(paragraph));
+      for (const {title,lines,phases,details} of local.sections) {
+        exchange.append(element('h5',title), ...(lines || []).map(paragraph));
+        if (phases) exchange.append(...phaseNodes(phases), readingDetails(details));
       }
     } finally {
       button.disabled = false;
@@ -295,31 +306,12 @@ async function run(form, data) {
   const selected = await location(data);
   const chart = calculate(await loadEngine(), {...data, ...selected});
   const reading = vedicReading(chart, data.focus);
-  const timing = element('ul', '');
-  for (const item of reading.timing) timing.append(element('li', item));
   const forecast = element('section','');
   forecast.className = 'reading';
-  forecast.append(
-    element('h3', 'What you may be facing'), paragraph(reading.challenge),
-    element('h3', 'What may help'), paragraph(reading.response),
-    element('h3', 'When the emphasis may change'), paragraph(reading.period),
-    reading.timing.length ? timing : paragraph('No Jupiter, Saturn, or dasha change found within the next 180 days.'),
-    paragraph('These are traditional timing windows. They cannot predict when a personal problem will resolve.'),
-  );
-  if (data.focus !== 'overview') {
-    const career = data.focus === 'career';
-    const [section] = answerChartQuestion(chart, career ? 'career' : 'marriage').sections;
-    const houses = career ? [6,10,11] : [5,7,8];
-    forecast.prepend(
-      element('h2', career ? 'Career and job search outlook' : 'Relationships outlook'),
-      table(['House','Focus','Natal planets','Current transits'],houses.map((house,index)=>[
-        house, (career ? ['Daily work','Career direction','Referrals and gains'] : ['Romance','Partnership','Shared responsibilities'])[index],
-        chart.positions.filter(p=>p.house===house && p.name!=='Ascendant').map(p=>p.name).join(', ') || '—',
-        chart.transits.filter(p=>p.house===house).map(p=>p.name).join(', ') || '—',
-      ])),
-      ...section.lines.map(paragraph),
-    );
-  }
+  const titles = {overview:'Your current outlook',career:'Career and job search outlook',relationships:'Relationships outlook'};
+  forecast.append(element('h2',titles[data.focus] || titles.overview), ...phaseNodes(reading.phases),
+    paragraph('Use these dates as points to check in. Astrology cannot tell you when a particular outcome will happen.'),
+    readingDetails(reading.details));
   const nodes = [
     forecast,
     chatbot(chart,reading,data.focus),
@@ -339,6 +331,18 @@ async function run(form, data) {
     table(['Planet','Sign','From ascendant','From Moon'], chart.transits.map(p => [p.name,p.sign,p.house,p.moonHouse])),
 
   );
+  const technical = document.createElement('details');
+  technical.append(element('summary','View chart and astrology tables'), ...nodes.splice(2));
+  if (data.focus === 'career' || data.focus === 'relationships') {
+    const houses = data.focus === 'career' ? [6,10,11] : [5,7,8];
+    technical.append(element('h3','Houses used for this focus'),
+      table(['House','Natal planets','Current transits'], houses.map(house=>[
+        house,
+        chart.positions.filter(p=>p.house===house && p.name!=='Ascendant').map(p=>p.name).join(', ') || '—',
+        chart.transits.filter(p=>p.house===house).map(p=>p.name).join(', ') || '—',
+      ])));
+  }
+  nodes.push(technical);
   return nodes;
 }
 
