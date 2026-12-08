@@ -4,7 +4,7 @@
   "compatibility_date": "2026-01-01",
   "vars": {
     "SITE_ORIGIN": "https://codegeekabhi.github.io",
-    "GROQ_MODEL": "llama-3.3-70b-versatile"
+    "GROQ_MODEL": "openai/gpt-oss-20b"
   },
   "ratelimits": [
     {"name": "CHAT_LIMIT", "namespace_id": "7310", "simple": {"limit": 8, "period": 60}}
