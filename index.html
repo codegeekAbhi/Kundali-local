@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Calculate your Vedic kundli, Vimshottari dasha and numerology in your browser. Explore traditional palmistry with no account or API key.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://photon.komoot.io http://127.0.0.1:11434; img-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://photon.komoot.io http://127.0.0.1:11434 https://*.workers.dev; img-src blob:; base-uri 'none'; form-action 'none'">
+<meta name="astro-chat-endpoint" content="">
 <title>Kundali Local · Vedic Chart &amp; Numerology</title>
 <link rel="stylesheet" href="./style.css">
 <script type="module" src="./app.mjs"></script>
@@ -45,7 +46,7 @@
 </div>
 </details>
 <label>Reading focus<select name="focus"><option value="overview">Overview</option><option value="career">Career and job search</option><option value="relationships">Relationships</option></select></label>
-<button>Get Vedic reading</button>
+<button type="submit">Get Vedic reading</button>
 </form>
 <form id="numbers" hidden>
 <h2>Date numerology</h2>
@@ -55,7 +56,7 @@
 <form id="palm" hidden>
 <h2>Palm lines</h2>
 <label>Palm photo<input id="palm-photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
-<small>Use a clear photo of one open palm. Photo analysis runs through Ollama on this device.</small>
+<small>Use a clear photo of one open palm. The photo is previewed in this tab and sent to local Ollama only when you select Identify palm lines. The website does not save it.</small>
 <img id="palm-preview" hidden alt="Selected palm photo">
 <label>Ollama vision model<input id="palm-model" value="gemma3:4b"></label>
 <button id="scan-palm" type="button">Identify palm lines</button>

@@ -1,0 +1,31 @@
+name: Deploy Astro chatbot API
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: astro-chat-api
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Deploy Worker and set runtime secret
+        working-directory: astro-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          set -euo pipefail
+          : "${CLOUDFLARE_API_TOKEN:?Set the Cloudflare deployment token}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?Set the Cloudflare account ID variable}"
+          : "${GROQ_API_KEY:?Set the Groq API key secret}"
+          env -u GROQ_API_KEY npx --yes wrangler@4.54.0 deploy
+          printf '%s' "$GROQ_API_KEY" | env -u GROQ_API_KEY npx --yes wrangler@4.54.0 secret put GROQ_API_KEY

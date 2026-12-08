@@ -34,6 +34,25 @@ python -m pip install -r requirements.txt
 
 On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`.
 
+## Astro chatbot
+
+Generate a Vedic reading and ask a follow-up about career, marriage, money, family, education, or timing. Browser answers use the calculated chart and stay in the page. Career focus includes a separate jobs outlook with a house table, practical steps, and relevant timings.
+
+### Enable optional Groq answers
+
+GitHub Pages serves static files. The GitHub Actions secret `GROQ_API_KEY` is available to workflows and must never be added to a public page or JavaScript file. The optional Cloudflare Worker keeps the key server-side.
+
+1. Add a Cloudflare Workers deployment token as the GitHub Actions secret `CLOUDFLARE_API_TOKEN`, and add the Cloudflare account ID as the Actions variable `CLOUDFLARE_ACCOUNT_ID`. Enable your account's `workers.dev` subdomain if needed.
+2. In GitHub Actions, run **Deploy Astro chatbot API** from `main`. It deploys the Worker and sets its runtime Groq secret using the existing GitHub secret.
+3. In `index.html`, set the content of `astro-chat-endpoint` to the deployed URL ending in `/ask`, for example `https://kundali-astro-chat.YOUR-SUBDOMAIN.workers.dev/ask`. Commit the change to publish it through Pages.
+4. Set a Groq project spend limit for the key. The Worker restricts browser origins and applies an IP rate limit. A public endpoint still consumes your account quota.
+
+Visitors choose whether to use Groq. Groq mode sends their question, the preceding Groq question when available, and derived chart facts and reading text. The app excludes raw birth date, time, coordinates, and palm photos from that request. The Worker contains no application-level storage for chats. Groq's data policies apply to requests it receives.
+
+### Web palm photo privacy
+
+Selecting a photo creates an in-tab preview. When you click **Identify palm lines**, the browser redraws the photo as a smaller JPEG, which drops the original metadata, and sends that image to the Ollama server at `127.0.0.1` on your device. Ollama returns suggested line labels for you to confirm. The website has no photo storage and does not send the image to GitHub or Groq. Use a downloaded Ollama vision model with cloud features disabled. The original photo remains wherever you saved it.
+
 ## Desktop GUI
 
 After setup, launch the app from the repository root:

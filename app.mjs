@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {calculate, numerology, utcDate} from './engine.mjs';
-import {numerologyReading, vedicReading} from './interpretations.mjs';
+import {answerChartQuestion, numerologyReading, vedicReading} from './interpretations.mjs';
 import {identifyLines} from './palm-photo.mjs';
 const results = document.querySelector('#result');
 const picker = document.querySelector('#tool');
@@ -203,6 +203,78 @@ function loadEngine() {
   return engine;
 }
 
+function chatbot(chart, reading) {
+  const panel = element('section','');
+  panel.className = 'reading';
+  const form = document.createElement('form');
+  const label = element('label','Ask a question about your reading');
+  const input = document.createElement('input');
+  input.required = true;
+  input.maxLength = 300;
+  input.placeholder = 'When might my career situation change?';
+  label.append(input);
+  const button = element('button','Ask');
+  const thread = element('div','');
+  thread.setAttribute('aria-live','polite');
+  const endpoint = document.querySelector('meta[name=astro-chat-endpoint]').content;
+  const mode = element('select','');
+  mode.setAttribute('aria-label','Answer mode');
+  mode.add(new Option('Private · browser reading','local'));
+  if (/^https:\/\/[a-z0-9.-]+\.workers\.dev\/ask$/.test(endpoint)) {
+    mode.add(new Option('Groq AI · sends question and derived chart','groq'));
+  }
+  let previousQuestion = '', topics = [];
+  const context = JSON.stringify({
+    positions:chart.positions.map(({name,sign,house,d9,d9House})=>({name,sign,house,d9,d9House})),
+    transits:chart.transits, periods:chart.periods.map(p=>({name:p.name,end:utcDate(p.end)})),
+    reading,
+  });
+  form.append(label,mode,button);
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const question = input.value.trim();
+    if (!question || button.disabled) return;
+    button.disabled = true;
+    const previous = previousQuestion;
+    const exchange = element('article','');
+    exchange.append(element('h4',question));
+    thread.prepend(exchange);
+    if (thread.children.length > 5) thread.lastElementChild.remove();
+    const local = answerChartQuestion(chart,question,topics);
+    if (local.topics.length) topics = local.topics;
+    previousQuestion = mode.value === 'groq' && local.sections[0]?.title !== 'This question needs another source' ? question : '';
+    input.value = '';
+    try {
+      if (mode.value === 'groq' && local.sections[0]?.title !== 'This question needs another source') {
+        const status = paragraph('Waiting for Groq…');
+        exchange.append(status);
+        try {
+          const response = await fetch(endpoint,{
+            method:'POST', credentials:'omit', redirect:'error', signal:AbortSignal.timeout(22000),
+            headers:{'Content-Type':'application/json'}, body:JSON.stringify({question,context,previous}),
+          });
+          if (!response.ok) throw new Error('Chat unavailable');
+          const {answer} = await response.json();
+          if (typeof answer !== 'string' || !answer.trim()) throw new Error('No answer');
+          status.textContent = answer;
+          return;
+        } catch {
+          status.textContent = 'Groq is unavailable. Showing the browser reading.';
+        }
+      }
+      for (const {title,lines} of local.sections) {
+        exchange.append(element('h5',title), ...lines.map(paragraph));
+      }
+    } finally {
+      button.disabled = false;
+    }
+  });
+  panel.append(element('h3','Astro chatbot'),
+    paragraph('Ask about career, marriage, money, family, education, or timing. Groq mode, when enabled, sends your question and derived chart to Groq. Leave personal identifiers out of questions.'),
+    form,thread);
+  return panel;
+}
+
 async function run(form, data) {
   if (form.id === 'numbers') {
     const readings = numerologyReading(numerology(data.birth,data.year));
@@ -233,8 +305,23 @@ async function run(form, data) {
     reading.timing.length ? timing : paragraph('No Jupiter, Saturn, or dasha change found within the next 180 days.'),
     paragraph('These are traditional timing windows. They cannot predict when a personal problem will resolve.'),
   );
+  if (data.focus !== 'overview') {
+    const career = data.focus === 'career';
+    const [section] = answerChartQuestion(chart, career ? 'career' : 'marriage').sections;
+    const houses = career ? [6,10,11] : [5,7,8];
+    forecast.prepend(
+      element('h2', career ? 'Career and job search outlook' : 'Relationships outlook'),
+      table(['House','Focus','Natal planets','Current transits'],houses.map((house,index)=>[
+        house, (career ? ['Daily work','Career direction','Referrals and gains'] : ['Romance','Partnership','Shared responsibilities'])[index],
+        chart.positions.filter(p=>p.house===house && p.name!=='Ascendant').map(p=>p.name).join(', ') || '—',
+        chart.transits.filter(p=>p.house===house).map(p=>p.name).join(', ') || '—',
+      ])),
+      ...section.lines.map(paragraph),
+    );
+  }
   const nodes = [
     forecast,
+    chatbot(chart,reading),
     paragraph([selected.label, selected.timeZone || ('UTC' + selected.offset)].filter(Boolean).join(' · ')),
     paragraph('Lahiri sidereal zodiac · whole-sign houses · mean lunar nodes'),
     paragraph('Moon nakshatra: ' + chart.star + ', pada ' + chart.pada),
@@ -257,7 +344,7 @@ async function run(form, data) {
 for (const form of forms) {
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    const button = form.querySelector('button');
+    const button = form.querySelector('button[type=submit], button:not([type])');
     button.disabled = true;
     results.replaceChildren(paragraph('Calculating…'));
     try {

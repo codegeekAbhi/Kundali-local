@@ -65,3 +65,103 @@ export function vedicReading(chart, focus) {
     timing,
   };
 }
+
+const questionTopics = [
+  {
+    name:'Career', words:/\b(career|jobs?|work|hired?|interviews?|offers?|promotion|business|employment|profession|jobless|unemployed)\b/i,
+    houses:[6,10,11], main:10,
+    options:{
+      6:'Build a repeatable application and interview-preparation routine.',
+      10:'Prepare examples of your impact and clarify the responsibilities you want in your next role.',
+      11:'Reconnect with people who know your work and ask about specific openings.',
+    },
+    action:'Pick a few well-matched roles and tailor your examples to each one.',
+  },
+  {
+    name:'Marriage and relationships', words:/\b(marri(?:age|ed)|marry|wedding|spouse|partner(?:ship)?|relationship|love|dating|engage(?:d|ment))s?\b/i,
+    houses:[5,7,8], main:7,
+    options:{
+      5:'Make space to meet people or spend time together without forcing a decision.',
+      7:'Talk through expectations about commitment and timelines.',
+      8:'Clarify shared responsibilities, finances, and boundaries before making commitments.',
+    },
+    action:'Use a direct conversation to find out whether your expectations and timelines align.',
+  },
+  {
+    name:'Money', words:/\b(money|financ\w*|salary|income|cash|expenses?|saving\w*|debt\w*)\b/i,
+    houses:[2,8,11,12], main:2,
+    options:{
+      2:'Review recurring commitments and compare them with reliable income.',
+      8:'Make shared obligations clear before taking on new commitments.',
+      11:'Review which professional or business relationships produce tangible results.',
+      12:'Check recurring expenses and leave room for unexpected costs.',
+    },
+    action:'Review income, recurring costs, and obligations together before making a decision.',
+  },
+  {
+    name:'Home and family', words:/\b(home|family|parent\w*|relocat\w*|mov(?:e|ing)|hous(?:e|ing)|property)\b/i,
+    houses:[4,12], main:4,
+    options:{4:'Agree on practical responsibilities at home.',12:'Clarify what a move would cost in time, money, and support.'},
+    action:'List the practical requirements and discuss them with the people affected.',
+  },
+  {
+    name:'Education', words:/\b(education|study|studies|learn\w*|exam\w*|school|college|degree|course\w*)\b/i,
+    houses:[5,9], main:9,
+    options:{5:'Practice a skill by finishing a small project.',9:'Compare study paths before committing to a course or program.'},
+    action:'Choose one learning goal and set a concrete milestone.',
+  },
+];
+const generalTiming = /\b(when|timing|soon|improve\w*|better|change\w*|next|outlook|struggl\w*)\b/i;
+const restricted = /\b(illness|disease|diagnos\w*|health|death|lifespan|medical|suicid\w*|pregnan\w*|legal|lawsuit|stock|invest\w*)\b/i;
+
+export function answerChartQuestion(chart, question, previousTopics = []) {
+  const text = question.trim();
+  if (restricted.test(text)) {
+    return {topics:[], sections:[{title:'This question needs another source', lines:[
+      'A chart reading cannot assess medical outcomes, lifespan, pregnancy, legal decisions, or investments.',
+    ]}]};
+  }
+  let selected = questionTopics.filter(topic=>topic.words.test(text));
+  const timingOnly = !selected.length && generalTiming.test(text);
+  if (timingOnly) selected = questionTopics.filter(topic=>previousTopics.includes(topic.name));
+  if (!selected.length && !timingOnly) {
+    return {topics:[], sections:[{title:'Choose a chart topic',lines:[
+      'Try “What does my chart say about career?”, “When might the relationship theme change?”, or “What should I focus on financially?”',
+    ]}]};
+  }
+  if (!selected.length) {
+    const reading = vedicReading(chart,'overview');
+    return {topics:[],sections:[{title:'General timing',lines:[
+      reading.challenge, reading.response, ...reading.timing,
+    ].filter(Boolean)}]};
+  }
+  const jupiter = chart.transits.find(p=>p.name==='Jupiter');
+  const saturn = chart.transits.find(p=>p.name==='Saturn');
+  const dasha = chart.periods.map(period=>period.name).join(' / ');
+  const ascendant = chart.positions.find(point=>point.name==='Ascendant');
+  const sections = selected.map(topic=>{
+    const [theme] = themes[topic.main-1];
+    const occupants = chart.positions.filter(point=>point.name!=='Ascendant' && point.house===topic.main);
+    const natal = ascendant
+      ? ascendant.sign+' rising places this question in the context of house '+topic.main+' ('+theme+')'+
+        (occupants.length ? ', with '+occupants.map(point=>point.name).join(' and ')+' there.' : '.')
+      : 'This reading uses house '+topic.main+' ('+theme+').';
+    const evidence = [saturn,jupiter].filter(planet=>topic.houses.includes(planet.house)).map(planet=>{
+      const [area,challenge] = themes[planet.house-1];
+      return planet.name+' in house '+planet.house+' emphasizes '+(planet.name==='Saturn' ? challenge : area)+'.';
+    });
+    const dates = chart.changes.filter(change=>change.name && topic.houses.includes(change.house)).map(change=>
+      'Around '+utcDate(change.date)+' UTC, '+change.name+' enters house '+change.house+
+      '. The traditional emphasis shifts toward '+themes[change.house-1][0]+'.');
+    const nextDasha = chart.changes.find(change=>change.sequence);
+    return {title:topic.name,lines:[
+      natal,
+      ...evidence,
+      'What may help: '+(topic.options[jupiter.house] || topic.options[saturn.house] || topic.action),
+      ...(dasha ? ['Current Vimshottari period: '+dasha+'.'] : []),
+      ...(dates.length ? dates : ['No Jupiter or Saturn entry into the houses used for this topic was found in the next 180 days.']),
+      ...(nextDasha ? ['Next calculated dasha change: '+utcDate(nextDasha.date)+' UTC, to '+nextDasha.sequence+'.'] : []),
+    ]};
+  });
+  return {topics:selected.map(topic=>topic.name),sections};
+}
