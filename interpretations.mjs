@@ -45,6 +45,55 @@ const calendarDate = new Intl.DateTimeFormat('en-US', {
 });
 const describeDate = date => calendarDate.format(date);
 
+const periodThemes = {
+  Venus:'relationships, cooperation, and what you value',
+  Jupiter:'learning, advice, and finding new opportunities',
+  Saturn:'patience, responsibilities, and progress through steady effort',
+  Mercury:'communication, planning, and weighing options',
+  Sun:'visibility and taking responsibility',
+  Moon:'emotional needs, home, and daily stability',
+  Mars:'initiative and how you handle friction',
+  Rahu:'exploring unfamiliar options and checking what is practical',
+  Ketu:'simplifying commitments and letting go of distractions',
+};
+
+function timingWindows(chart, topic) {
+  const relevant = house => !topic || topic.houses.includes(house);
+  const current = chart.periods.at(-1)?.name;
+  return chart.changes.flatMap(change => {
+    const date = 'Around '+describeDate(change.date);
+    if (change.sequence) {
+      const next = change.sequence.split(' / ').at(-1);
+      const emphasis = periodThemes[next];
+      if (!emphasis) return [];
+      let example = 'Use this as a point to review your plans and adjust what you can control.';
+      if (next === 'Saturn') {
+        example = topic?.main === 7
+          ? 'A connection may require clearer expectations and more consistent effort. Let actions over time guide decisions about commitment.'
+          : 'For a job search or project, that can look like more follow-up, extra interview rounds, or a slower decision. Keep other options moving while you wait.';
+      }
+      return [{date, title:'A change of pace', text:
+        'The shorter phase shifts '+(current ? 'from '+periodThemes[current]+' ' : '')+'toward '+emphasis+'. '+example}];
+    }
+    if (!relevant(change.house)) return [];
+    if (change.name === 'Jupiter' && change.house === 10) {
+      return [{date,title:'A more promising career window',text:
+        'The emphasis moves toward getting noticed for your work. In a job search, that could mean an earlier referral becomes an interview or you get a chance to show what you can do. Follow up with people you’ve already spoken to and prepare examples of your results.'}];
+    }
+    if (change.name === 'Saturn' && change.house === 7) {
+      return [{date,title:'Partnerships need clearer expectations',text:
+        'Dating or an existing relationship may feel more serious. If there’s mutual interest, this is a good time to talk about what each person wants and whether you can make consistent time for each other.'}];
+    }
+    const [area, challenge, response] = themes[change.house-1];
+    const practical = topic?.options[change.house] ||
+      response[0].toUpperCase()+response.slice(1)+'.';
+    return [{date,title:change.name === 'Jupiter' ? 'More room for '+area : 'More attention needed around '+area,
+      text:change.name === 'Jupiter'
+        ? 'This is a period to be proactive about '+area+'. '+practical
+        : 'You may have to work through '+challenge+'. '+practical}];
+  });
+}
+
 function phases(chart, topic) {
   const jupiter = chart.transits.find(p=>p.name==='Jupiter');
   const saturn = chart.transits.find(p=>p.name==='Saturn');
@@ -57,17 +106,17 @@ function phases(chart, topic) {
   const action = dating && !topic.options[jupiter.house]
     ? 'Create regular chances to meet people through friends or shared interests, and make your intentions clear.'
     : topic?.options[jupiter.house] || topic?.options[saturn.house] || topic?.action;
-  const upcoming = chart.changes.filter(change=>change.name && relevant(change.house));
-  const upcomingSupport = upcoming.find(change=>change.name==='Jupiter');
-  const upcomingEffort = upcoming.find(change=>change.name==='Saturn');
-  const nextPeriod = chart.changes.find(change=>change.sequence);
+  const active = chart.periods.at(-1)?.name;
+  const activeTheme = periodThemes[active];
+  const currentPeriod = activeTheme ? ' The shorter phase emphasizes '+activeTheme+'.' : '';
+  const windows = timingWindows(chart,topic);
 
   return [
-    ['Current phase', relevant(saturn.house)
+    ['Current phase', (relevant(saturn.house)
       ? 'You may be dealing with '+challenge+'. Progress may feel slow while you work through those demands.'
       : venusPeriod
         ? 'Relationships are worth making room for in this phase. Meeting someone still depends on opportunities and mutual interest.'
-        : 'This reading doesn’t point to a clear source of pressure for this part of your life right now.'],
+        : 'This reading doesn’t point to a clear source of pressure for this part of your life right now.') + currentPeriod],
     ['What to expect', relevant(jupiter.house)
       ? career && jupiter.house === 11
         ? 'The most promising route is through people who already know your work. Referrals and revived conversations may lead to interviews.'
@@ -76,24 +125,7 @@ function phases(chart, topic) {
         ? 'Expect progress to depend on steady effort and clear expectations. Give a new connection time to develop.'
         : 'Expect progress to depend on the steps you take and the opportunities available. This reading shows no clear near-term boost for this topic.'],
     ['What may help', action || 'Start with one small step. First, '+response+'. If you have room for another step, '+supportAction+'.'],
-    ['When to watch', [
-      upcomingSupport
-        ? 'Around '+describeDate(upcomingSupport.date)+', the outlook shifts toward '+
-          (career && upcomingSupport.house === 10
-            ? 'interviews, visibility, and showing what you can deliver. Use that period to follow up on leads already in motion.'
-            : themes[upcomingSupport.house-1][0]+'. Treat it as a period to revisit this area.')
-        : '',
-      upcomingEffort
-        ? 'Around '+describeDate(upcomingEffort.date)+', there may be more to work through around '+themes[upcomingEffort.house-1][0]+
-          (dating && upcomingEffort.house === 7 ? '. Take time to discuss expectations before committing.' : '. Plan for steady effort.')
-        : '',
-      !upcoming.length
-        ? 'This reading shows no clear turning point for this topic in the next six months.'
-        : '',
-      nextPeriod
-        ? 'There is also a broader timing change around '+describeDate(nextPeriod.date)+'. Use it as a point to review what has progressed.'
-        : '',
-    ].filter(Boolean).join(' ')],
+    ['When to watch', windows.length ? windows : 'This reading shows no clear turning point for this topic in the next six months.'],
   ];
 }
 

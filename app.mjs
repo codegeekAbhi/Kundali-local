@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {calculate, numerology, utcDate} from './engine.mjs';
-import {answerChartQuestion, numerologyReading, vedicReading} from './interpretations.mjs?v=plain-reading';
+import {answerChartQuestion, numerologyReading, vedicReading} from './interpretations.mjs?v=timing-windows';
 import {identifyLines} from './palm-photo.mjs';
 const results = document.querySelector('#result');
 const picker = document.querySelector('#tool');
@@ -210,7 +210,16 @@ function readingDetails(lines, heading = 'Why this reading?') {
 }
 
 function phaseNodes(phases) {
-  return phases.flatMap(([label,description])=>[element('h4',label),paragraph(description)]);
+  return phases.flatMap(([label,description])=>{
+    if (!Array.isArray(description)) return [element('h4',label),paragraph(description)];
+    const list = document.createElement('ul');
+    for (const {date,title,text} of description) {
+      const item = document.createElement('li');
+      item.append(element('strong',date+' · '+title),paragraph(text));
+      list.append(item);
+    }
+    return [element('h4',label),list];
+  });
 }
 
 function chatbot(chart, reading, focus) {
