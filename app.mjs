@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {calculate, numerology, utcDate} from './engine.mjs';
-import {answerChartQuestion, numerologyReading, vedicReading} from './interpretations.mjs?v=timing-windows';
+import {answerChartQuestion, numerologyReading, outlookForDays, vedicReading} from './interpretations.mjs?v=reading-tabs';
 import {identifyLines} from './palm-photo.mjs';
 const results = document.querySelector('#result');
 const picker = document.querySelector('#tool');
@@ -222,6 +222,55 @@ function phaseNodes(phases) {
   });
 }
 
+function resultTabs(entries) {
+  const root = document.createElement('div');
+  const bar = document.createElement('div');
+  bar.className = 'result-tab-bar';
+  bar.setAttribute('role','tablist');
+  bar.setAttribute('aria-label','Reading results');
+  const tabs = entries.map(([title], index)=>{
+    const tab = element('button',title);
+    tab.type = 'button';
+    tab.id = 'reading-tab-'+index;
+    tab.setAttribute('role','tab');
+    tab.setAttribute('aria-controls','reading-panel-'+index);
+    bar.append(tab);
+    return tab;
+  });
+  root.append(bar);
+  const panels = entries.map(([,content],index)=>{
+    const panel = document.createElement('section');
+    panel.className = 'result-tab-panel';
+    panel.id = 'reading-panel-'+index;
+    panel.setAttribute('role','tabpanel');
+    panel.setAttribute('aria-labelledby',tabs[index].id);
+    panel.tabIndex = 0;
+    panel.append(...content);
+    root.append(panel);
+    return panel;
+  });
+
+  function activate(active, focus = false) {
+    tabs.forEach((tab,index)=>{
+      tab.setAttribute('aria-selected',String(index===active));
+      tab.tabIndex = index===active ? 0 : -1;
+      panels[index].hidden = index!==active;
+    });
+    if (focus) tabs[active].focus();
+  }
+  tabs.forEach((tab,index)=>{
+    tab.addEventListener('click',()=>activate(index));
+    tab.addEventListener('keydown',event=>{
+      const next = {ArrowRight:(index+1)%tabs.length, ArrowLeft:(index+tabs.length-1)%tabs.length, Home:0, End:tabs.length-1}[event.key];
+      if (next===undefined) return;
+      event.preventDefault();
+      activate(next,true);
+    });
+  });
+  activate(0);
+  return root;
+}
+
 function chatbot(chart, reading, focus) {
   const panel = element('section','');
   panel.className = 'reading';
@@ -322,8 +371,6 @@ async function run(form, data) {
     paragraph('Use these dates as points to check in. Astrology cannot tell you when a particular outcome will happen.'),
     readingDetails(reading.details));
   const nodes = [
-    forecast,
-    chatbot(chart,reading,data.focus),
     paragraph([selected.label, selected.timeZone || ('UTC' + selected.offset)].filter(Boolean).join(' · ')),
     paragraph('Lahiri sidereal zodiac · whole-sign houses · mean lunar nodes'),
     paragraph('Moon nakshatra: ' + chart.star + ', pada ' + chart.pada),
@@ -340,19 +387,26 @@ async function run(form, data) {
     table(['Planet','Sign','From ascendant','From Moon'], chart.transits.map(p => [p.name,p.sign,p.house,p.moonHouse])),
 
   );
-  const technical = document.createElement('details');
-  technical.append(element('summary','View chart and astrology tables'), ...nodes.splice(2));
+
   if (data.focus === 'career' || data.focus === 'relationships') {
     const houses = data.focus === 'career' ? [6,10,11] : [5,7,8];
-    technical.append(element('h3','Houses used for this focus'),
+    nodes.push(element('h3','Houses used for this focus'),
       table(['House','Natal planets','Current transits'], houses.map(house=>[
         house,
         chart.positions.filter(p=>p.house===house && p.name!=='Ascendant').map(p=>p.name).join(', ') || '—',
         chart.transits.filter(p=>p.house===house).map(p=>p.name).join(', ') || '—',
       ])));
   }
-  nodes.push(technical);
-  return nodes;
+  const start = Date.parse(data.reading+'T00:00:00Z');
+  const week = outlookForDays(reading,start,7);
+  const month = outlookForDays(reading,start,30);
+  return [resultTabs([
+    ['Outlook',[forecast]],
+    ['Weekly',[element('h2','Weekly outlook'),paragraph(week.dates),...phaseNodes(week.phases)]],
+    ['Monthly',[element('h2','Monthly outlook'),paragraph(month.dates),...phaseNodes(month.phases)]],
+    ['Chart details',nodes],
+    ['Astro chatbot',[chatbot(chart,reading,data.focus)]],
+  ])];
 }
 
 for (const form of forms) {

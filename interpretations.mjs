@@ -72,22 +72,22 @@ function timingWindows(chart, topic) {
           ? 'A connection may require clearer expectations and more consistent effort. Let actions over time guide decisions about commitment.'
           : 'For a job search or project, that can look like more follow-up, extra interview rounds, or a slower decision. Keep other options moving while you wait.';
       }
-      return [{date, title:'A change of pace', text:
+      return [{date, instant:change.date, title:'A change of pace', text:
         'The shorter phase shifts '+(current ? 'from '+periodThemes[current]+' ' : '')+'toward '+emphasis+'. '+example}];
     }
     if (!relevant(change.house)) return [];
     if (change.name === 'Jupiter' && change.house === 10) {
-      return [{date,title:'A more promising career window',text:
+      return [{date,instant:change.date,title:'A more promising career window',text:
         'The emphasis moves toward getting noticed for your work. In a job search, that could mean an earlier referral becomes an interview or you get a chance to show what you can do. Follow up with people you’ve already spoken to and prepare examples of your results.'}];
     }
     if (change.name === 'Saturn' && change.house === 7) {
-      return [{date,title:'Partnerships need clearer expectations',text:
+      return [{date,instant:change.date,title:'Partnerships need clearer expectations',text:
         'Dating or an existing relationship may feel more serious. If there’s mutual interest, this is a good time to talk about what each person wants and whether you can make consistent time for each other.'}];
     }
     const [area, challenge, response] = themes[change.house-1];
     const practical = topic?.options[change.house] ||
       response[0].toUpperCase()+response.slice(1)+'.';
-    return [{date,title:change.name === 'Jupiter' ? 'More room for '+area : 'More attention needed around '+area,
+    return [{date,instant:change.date,title:change.name === 'Jupiter' ? 'More room for '+area : 'More attention needed around '+area,
       text:change.name === 'Jupiter'
         ? 'This is a period to be proactive about '+area+'. '+practical
         : 'You may have to work through '+challenge+'. '+practical}];
@@ -127,6 +127,23 @@ function phases(chart, topic) {
     ['What may help', action || 'Start with one small step. First, '+response+'. If you have room for another step, '+supportAction+'.'],
     ['When to watch', windows.length ? windows : 'This reading shows no clear turning point for this topic in the next six months.'],
   ];
+}
+
+export function outlookForDays(reading, start, days) {
+  const end = start + days * 86400000;
+  const entries = Object.fromEntries(reading.phases);
+  const windows = Array.isArray(entries['When to watch']) ? entries['When to watch'] : [];
+  const changes = windows.filter(item=>item.instant >= start && item.instant < end);
+  const monthly = days > 7;
+  return {
+    dates:describeDate(start)+' – '+describeDate(end-86400000),
+    phases:[
+      [monthly ? 'What to expect this month' : 'What to expect this week', entries['What to expect']],
+      [monthly ? 'A priority for the month' : 'One step for this week', entries['What may help']],
+      ['Changes to watch', changes.length ? changes :
+        'The current reading continues through this period. It shows no new timing change for this focus within these dates.'],
+    ],
+  };
 }
 
 function chartEvidence(chart) {
